@@ -1,0 +1,81 @@
+name: Build Be Tavane Mardom APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - 'lib/**'
+      - 'assets/**'
+      - 'android/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Prepare Flutter project
+        shell: bash
+        run: |
+          test -f lib/main.dart
+          if [ ! -f pubspec.yaml ]; then
+            scaffold="$RUNNER_TEMP/betavan_mardom"
+            flutter create --no-pub --platforms=android --project-name betavan_mardom "$scaffold"
+            cp "$scaffold/pubspec.yaml" .
+            if [ ! -d android ]; then
+              cp -a "$scaffold/android" .
+            fi
+          elif [ ! -f android/app/src/main/AndroidManifest.xml ]; then
+            flutter create --no-pub --platforms=android --project-name betavan_mardom .
+          fi
+
+      - name: Set Persian app label
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text(encoding='utf-8')
+          s = re.sub(r'android:label="[^"]*"', 'android:label="به توان مردم"', s, count=1)
+          p.write_text(s, encoding='utf-8')
+          PY
+
+      - name: Resolve packages
+        run: flutter pub get
+
+      - name: Build installable demo APK
+        run: flutter build apk --debug
+
+      - name: Collect APK
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-debug.apk dist/Be_Tavane_Mardom.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Be-Tavane-Mardom-APK
+          path: dist/Be_Tavane_Mardom.apk
+          if-no-files-found: error
+          retention-days: 14
