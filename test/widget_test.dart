@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:betavan_mardom/app.dart';
+import 'package:betavan_mardom/teaching_profile.dart';
 import 'package:betavan_mardom/geo_catalog.dart';
 
 void main() {
@@ -85,5 +86,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getRect(submit).overlaps(const Rect.fromLTWH(0, 0, 320, 640)), isTrue);
     expect(tester.takeException(), isNull);
+  });
+  testWidgets('teaching profile supports multiple subjects and saves capacity', (tester) async {
+    Map<String,dynamic>? saved;
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(child:TeachingProfileForm(
+      initial:const {'subjects':['ریاضی'],'hours':8,'capacity':3,'grade':'نهم','mode':'آنلاین'},
+      onSave:(value) async {saved=value;return true;},
+    )))));
+    final physics=find.widgetWithText(FilterChip,'فیزیک');
+    await tester.ensureVisible(physics);
+    await tester.pumpAndSettle();
+    await tester.tap(physics);
+    await tester.pumpAndSettle();
+    final save=find.byKey(const ValueKey('save-teaching-profile'));
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(saved?['subjects'],containsAll(['ریاضی','فیزیک']));
+    expect(saved?['hours'],8);
+    expect(saved?['capacity'],3);
+    expect(tester.takeException(),isNull);
   });
 }
